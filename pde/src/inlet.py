@@ -22,7 +22,7 @@ class InletProfile:
         Build the inlet profile
 
         Args:
-            p (VesselParameters): Parameters cointaining inlet_kind, inlet_concentration_mg_L and bolus_duration_s. 
+            p (VesselParameters): Parameters containing inlet_kind, inlet_concentration_mg_L and bolus_duration_s. 
         
         Returns:
         InletProfile: A ConstantInlet or BolusInlet object.
@@ -37,7 +37,7 @@ class InletProfile:
 
 class ConstantInlet(InletProfile):
     """
-    Inlet that always delivers the same concentrtaion. 
+    Inlet that always delivers the same concentration. 
     """
     def __init__(self, c0):
         self.c0 = c0

@@ -27,7 +27,6 @@ def radius_from_molecular_weight(mw: float, density=1.3) -> float:
     r = (3 * vol / (4 * math.pi)) ** (1 / 3)
     return r
 
-
 def stokes_einstein_mm2_s(mw: float, mu: float, T=310.15, radius_nm=None) -> float:
     """
     Compute the diffusion coefficient of a molecule.
@@ -38,7 +37,7 @@ def stokes_einstein_mm2_s(mw: float, mu: float, T=310.15, radius_nm=None) -> flo
         mw (float): molecular weight in g/mol
         mu (float): viscosity 
         T (float): temperature in kelvin
-        radius_nm (float): diffusion coefficient
+        radius_nm (float): particle radius in nm (None = estimate from molecular weight) 
     """
     if radius_nm is not None:
         r = radius_nm * 1e-9

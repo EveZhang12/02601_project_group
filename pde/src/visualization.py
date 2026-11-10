@@ -1,6 +1,7 @@
 """
 Name: Chengjun Lu, Victoria Liu, Yudi Wu, Eve Zhang
 Date: 10/22/2026
+Author: Claude
 """
 
 from __future__ import annotations
@@ -131,6 +132,27 @@ class VesselVisualizer:
         ax.legend(fontsize=8)
         return self._finish(fig, save)
 
+    def plot_sweep(self, results: list, save: str | None = None):
+        """
+        Plot how the outlet peak changes with particle size.
+        """
+        radii = [r["overrides"]["molecular_radius_nm"] for r in results]
+        fig, (a, b) = plt.subplots(1, 2, figsize=(10, 3.4), constrained_layout=True)
+        a.plot(radii, [r["peak_mg_L"] for r in results], "o-", color=LINE_COLORS[0], lw=2)
+        b.plot(radii, [r["peak_time_s"] for r in results], "o-", color=LINE_COLORS[1], lw=2,
+               label="peak")
+        b.plot(radii, [r["arrival_s"] for r in results], "s--", color=LINE_COLORS[2], lw=1.5,
+               label="first arrival")
+        for ax in (a, b):
+            ax.set_xscale("log")
+            ax.set_xlabel("particle radius (nm)")
+        a.set_ylabel("peak outlet concentration (mg/L)")
+        a.set_title("Peak height vs particle size", fontsize=10)
+        b.set_ylabel("time (s)")
+        b.set_title("Peak and arrival time vs particle size", fontsize=10)
+        b.legend(fontsize=8)
+        return self._finish(fig, save)
+    
     def animate(self, v: VesselResult, fname: str = "vessel.mp4", fps: int = 12, title: str = ""):
         """
         Make a movie of the heat map changing over time.

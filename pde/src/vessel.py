@@ -3,7 +3,7 @@ Name: Chengjun Lu, Victoria Liu, Yudi Wu, Eve Zhang
 Date: 10/22/2026
 """
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 import numpy as np
 
 @dataclass
@@ -59,7 +59,7 @@ class VesselResult:
         total_u = u.sum()
         n_frames = self.concentration.shape[0]
         n_rows = self.concentration.shape[1]
-        last_x = self.concentration.shape[2] - 1   # index of the outlet column
+        last_x = self.concentration.shape[2] - 1 
         result = np.zeros(n_frames)
         for i in range(n_frames):
             frame = self.concentration[i]
@@ -72,6 +72,18 @@ class VesselResult:
             else:
                 result[i] = weighted.sum() / total_u
         return result
+
+    def scaled(self, factor):
+        """
+        Return a copy of the result for an inlet that is `factor` times larger.
+        """
+        return replace(self,
+                       concentration=self.concentration * factor,
+                       mass_in=self.mass_in * factor,
+                       mass_out=self.mass_out * factor,
+                       mass_eliminated=self.mass_eliminated * factor,
+                       mass_stored=self.mass_stored * factor,
+                       inlet_values=self.inlet_values * factor)
 
 @dataclass
 class VesselModel:
@@ -110,21 +122,22 @@ class VesselModel:
 
         # grid
         self.nx = int(self.nx)
-        self.ny_lumen = int(self.ny)
+        self.ny = int(self.ny)
+        self.ny_lumen = self.ny
         self.dx = self.L / self.nx
         self.dy = 2.0 * self.R / self.ny_lumen
         if self.tissue_thickness > 0:
             self.n_tissue = int(round(self.tissue_thickness / self.dy))
         else:
             self.n_tissue = 0
-        self.ny = self.ny_lumen + 2 * self.n_tissue
+        self.ny_total = self.ny_lumen + 2 * self.n_tissue
         self.x = (np.arange(self.nx) + 0.5) * self.dx
-        self.y = (np.arange(self.ny) + 0.5) * self.dy - (self.R + self.n_tissue * self.dy)
+        self.y = (np.arange(self.ny_total) + 0.5) * self.dy - (self.R + self.n_tissue * self.dy)
 
-        self.lumen_rows = np.zeros(self.ny, dtype=bool)
-        self.D_row = np.zeros(self.ny)
-        self.k_row = np.zeros(self.ny)
-        for j in range(self.ny):
+        self.lumen_rows = np.zeros(self.ny_total, dtype=bool)
+        self.D_row = np.zeros(self.ny_total)
+        self.k_row = np.zeros(self.ny_total)
+        for j in range(self.ny_total):
             if abs(self.y[j]) < self.R:
                 self.lumen_rows[j] = True
                 self.D_row[j] = self.D
@@ -134,9 +147,9 @@ class VesselModel:
                 self.D_row[j] = self.D_t
                 self.k_row[j] = self.k_t
         self.u_row = self.velocity_field()[:, 0]
-        self.G_y = np.zeros(self.ny + 1)
+        self.G_y = np.zeros(self.ny_total + 1)
         h = 0.5 * self.dy
-        for j in range(1, self.ny):
+        for j in range(1, self.ny_total):
             resist = h / self.D_row[j - 1] + h / self.D_row[j]
             if self.lumen_rows[j - 1] != self.lumen_rows[j]:
                 if self.P > 0:
@@ -152,16 +165,21 @@ class VesselModel:
         dt_flow = self.dx / u_max
         dt_diff = 1.0 / (2.0 * float(np.max(self.D_row)) * (1.0 / self.dx ** 2 + 1.0 / self.dy ** 2))
         dt = min(dt_flow, dt_diff)
-        if self.k_t > 0:
-            dt = min(dt, 1.0 / self.k_t)  # uptake must not empty a tissue cell in one step
+        if dt_flow <= dt_diff:
+            self.dt_limited_by = "flow"
+        else:
+            self.dt_limited_by = "diffusion"
+        if self.k_t > 0 and 1.0 / self.k_t < dt:
+            dt = 1.0 / self.k_t  # uptake must not empty a tissue cell in one step
+            self.dt_limited_by = "uptake"
         self.dt = self.cfl * dt
 
     def velocity_field(self):
         """
         Blood speed in every cell.
         """
-        u = np.zeros((self.ny, self.nx))
-        for j in range(self.ny):
+        u = np.zeros((self.ny_total, self.nx))
+        for j in range(self.ny_total):
             eta = self.y[j] / self.R
             if abs(eta) < 1.0:
                 speed = 1.5 * self.u_mean * (1.0 - eta ** 2)
@@ -183,7 +201,7 @@ class VesselModel:
             dcdt (np.ndarray): Rate of change in every cell (mg/L per s).
             rates (np.ndarray): Drug per second for the mass check.
         """
-        ny = self.ny
+        ny = self.ny_total
         nx = self.nx
         dx = self.dx
         dy = self.dy
@@ -270,12 +288,12 @@ class VesselModel:
             def cin(t):
                 return value
 
-        c = np.zeros((self.ny, self.nx))
+        c = np.zeros((self.ny_total, self.nx))
         if initial == "filled":
             c[self.lumen_rows, :] = cin(0.0)
 
         frame_t = np.linspace(0.0, duration, n_frames)
-        frames = np.empty((n_frames, self.ny, self.nx))
+        frames = np.empty((n_frames, self.ny_total, self.nx))
         mass_hist = np.zeros((n_frames, 3))
         stored = np.zeros(n_frames)
         totals = np.zeros(3)
