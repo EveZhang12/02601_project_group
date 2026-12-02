@@ -1,0 +1,15 @@
+{
+    "status":  "paused",
+    "active":  "iv_1200s_h0",
+    "planned_windows_s":  {
+                              "iv":  1200,
+                              "oral":  180
+                          },
+    "cases":  {
+
+              },
+    "snapshot_time_s":  1070.2980530695004,
+    "progress":  {
+                     "simulated_s":  1070.2980530695004
+                 }
+}

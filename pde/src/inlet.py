@@ -7,6 +7,8 @@ class InletProfile:
     """
     Base class for the drug concentration entering the vessel over time.
     """
+    breakpoints = ()
+
     def __call__(self, t):
         """
         Return the inlet concentration at time t. 
@@ -58,6 +60,10 @@ class BolusInlet(InletProfile):
     def __init__(self, c0, duration):
         self.c0 = c0
         self.duration = duration
+
+    @property
+    def breakpoints(self):
+        return (self.duration,)
         
     def __call__(self, t):
         """

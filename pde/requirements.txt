@@ -1,0 +1,4 @@
+numpy==2.4.6
+streamlit==1.66.0
+plotly==6.9.0
+Pillow==12.3.0

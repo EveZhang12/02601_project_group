@@ -31,6 +31,17 @@ class VesselParameters:
     cfl: float = 0.4       # safety factor for the time step (must be < 1)
     duration_s: float = 10.0
     n_frames: int = 101    # how many snapshots solve() stores
+    geometry: str = "planar"
+    nr: int = 12
+    ntheta: int = 16
+    wall_permeability: float = 0.0      # mm/s
+    tissue_thickness: float = 0.0       # mm
+    tissue_diffusion: float | None = None  # mm^2/s
+    tissue_uptake: float = 0.0          # 1/s; legacy planar model only
+    nr_tissue: int = 8
+    tissue_partition_coefficient: float = 1.0
+    tissue_metabolism_s_inv: float = 0.0
+    tissue_mesh_beta: float = 0.0
 
     @property
     def diffusion_coefficient_mm2_s(self):
@@ -104,4 +115,8 @@ def load_parameters(path=DATA_DIR / "vessel_params.json", **overrides):
         raise ValueError("radius, length, viscosity, temperature and molecular weight must be positive")
     if p.mean_velocity_mm_s < 0 or p.inlet_concentration_mg_L < 0:
         raise ValueError("velocity and inlet concentration must be non-negative")
+    if p.geometry not in ("cylindrical", "planar"):
+        raise ValueError("geometry must be 'cylindrical' or 'planar'")
+    if p.molecular_radius_nm is not None and p.molecular_radius_nm <= 0:
+        raise ValueError("molecular_radius_nm must be positive")
     return p
