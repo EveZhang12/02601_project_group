@@ -1,4 +1,7 @@
-"""Run with python -m streamlit run app.py."""
+"""
+Name: Chengjun Lu, Victoria Liu, Yudi Wu, Eve Zhang
+Date: 11/28/2026
+"""
 
 from dataclasses import dataclass
 import json
@@ -80,6 +83,8 @@ cached_two_way = st.cache_data(max_entries=12, show_spinner="Running simulation�
 cached_planar = st.cache_data(max_entries=2, show_spinner="Running simulation…")(solve_planar)
 
 
+# Assigned contribution: Codex
+# Stores the current frame, play state, and monotonic tick timestamp for one timeline.
 @dataclass
 class Playback:
     frame: int = 0
@@ -87,20 +92,31 @@ class Playback:
     last_tick: float = 0.0
 
 
+# Assigned contribution: Codex
+# Displays a Plotly figure with the shared app configuration and forwards selection and key
+# options to Streamlit.
 def render_plot(figure, **options):
     return st.plotly_chart(figure, use_container_width=True, config=PLOT_CONFIG, **options)
 
 
+# Assigned contribution: Codex
+# Replaces the playback state for the given page prefix with a stopped timeline at frame zero.
 def reset_playback(prefix):
     st.session_state[f"{prefix}_playback"] = Playback()
 
 
+# Assigned contribution: Codex
+# Builds playback controls for the saved times in seconds. The draw callback renders the active
+# frame, while the page prefix isolates Streamlit session keys.
 def player(times, prefix, draw):
     state_key = f"{prefix}_playback"
     state = st.session_state.setdefault(state_key, Playback())
     slider_key = f"{prefix}_time_slider"
     last_frame = len(times) - 1
 
+    # Assigned contribution: Codex
+    # Starts playback from the current frame, rewinds at the end, and records the monotonic time
+    # used to advance frames.
     def start():
         state = st.session_state[state_key]
         if state.frame == last_frame:
@@ -108,14 +124,20 @@ def player(times, prefix, draw):
         state.playing = True
         state.last_tick = monotonic()
 
+    # Assigned contribution: Codex
+    # Stops the timeline while retaining the current frame.
     def pause():
         st.session_state[state_key].playing = False
 
+    # Assigned contribution: Codex
+    # Rewinds to the first frame and leaves the timeline paused.
     def reset():
         state = st.session_state[state_key]
         state.frame = 0
         state.playing = False
 
+    # Assigned contribution: Codex
+    # Copies the slider's selected index to playback state and pauses automatic advancement.
     def seek():
         state = st.session_state[state_key]
         state.frame = st.session_state[slider_key]
@@ -129,6 +151,9 @@ def player(times, prefix, draw):
                     disabled=not state.playing, use_container_width=True)
         rewind.button("Reset", key=f"{prefix}_reset", on_click=reset, use_container_width=True)
 
+    # Assigned contribution: Codex
+    # Shows the current timestamp and slider, then calls the page-specific renderer for that
+    # frame.
     def frame_content(frame):
         with st.container(border=True):
             st.markdown(f'<div class="player-time">{times[frame]:.2f} s</div>', unsafe_allow_html=True)
@@ -139,6 +164,9 @@ def player(times, prefix, draw):
 
     with st.container():
         if state.playing:
+            # Assigned contribution: Codex
+            # Advances by the elapsed number of frame periods, caps the index at the last
+            # sample, and reruns the page when playback stops.
             @st.fragment(run_every=REFRESH_PERIOD)
             def advance():
                 current = st.session_state[state_key]
@@ -159,6 +187,9 @@ def player(times, prefix, draw):
                 frame_content(state.frame)
 
 
+# Assigned contribution: Eve Zhang
+# Reads the selected chart points and updates the active compartment from the first valid point
+# on the selection trace.
 def change_compartment(chart_key=FLOW_CHART_KEY):
     selection = st.session_state[chart_key]["selection"]["points"]
     for point in selection:
@@ -167,6 +198,9 @@ def change_compartment(chart_key=FLOW_CHART_KEY):
             break
 
 
+# Assigned contribution: Eve Zhang
+# Lists interval transfer rates in mg/s for the selected compartment, preserving signed
+# peripheral exchanges and hiding negligible rates elsewhere.
 def transfer_readout(data, frame, selected):
     rows = []
     for (source, target), rates in data.transfers.items():
@@ -182,6 +216,9 @@ def transfer_readout(data, frame, selected):
         st.caption("No transfer involving the selected compartment during this interval.")
 
 
+# Assigned contribution: Codex
+# Collects scenario and dose settings, obtains or reuses a simulation result, and connects its
+# saved times to the playback controls.
 def simulation_page():
     scenario_panel, settings_panel = st.columns([3, 1], gap="medium")
     with scenario_panel:
@@ -205,6 +242,9 @@ def simulation_page():
     st.session_state.setdefault("compartment", "Peripheral Bed")
     page_url = getattr(getattr(st, "context", None), "url", None)
 
+    # Assigned contribution: Codex
+    # Renders the selected frame's anatomy, concentration or amount readouts, vessel detail when
+    # selected, and interval transfer map.
     def draw(frame):
         flow, detail = st.columns([1.25, 1], gap="medium")
         with flow, st.container(border=True):
@@ -254,6 +294,9 @@ def simulation_page():
     player(data.time, "simulation", draw)
 
 
+# Assigned contribution: Eve Zhang
+# Loads the bundled fine-grid report and overlays progress from the optional progress file when
+# it refers to the same case.
 def read_fine_report():
     report = json.loads((FIT_DIR / "fine_report.json").read_text(encoding="utf-8"))
     progress_file = FIT_DIR / "fine_progress.json"
@@ -264,6 +307,9 @@ def read_fine_report():
     return report
 
 
+# Assigned contribution: Victoria Liu
+# Shows observations, model predictions, and RMSE for the selected fit dataset, plus the saved
+# verification status for each route.
 def fit_page():
     st.subheader("Acetaminophen Fit")
     stage = st.radio("Dataset", tuple(FIT_STAGES), horizontal=True, key="fit_dataset")
@@ -287,6 +333,9 @@ def fit_page():
             oral.markdown(f"**Oral Reference**  \n{labels['oral']}")
 
 
+# Assigned contribution: Codex
+# Runs the planar model for a constant or pulsed inlet and sets up playback for the
+# concentration field and outlet series.
 def planar_page():
     scenario = st.radio("Inlet", PLANAR_SCENARIOS, horizontal=True, key="planar_inlet",
                         on_change=reset_playback, args=("planar",))
@@ -299,6 +348,9 @@ def planar_page():
     inlet_duration = "Continuous inflow" if data.pulse_duration is None else f"{data.pulse_duration:g} s pulse"
     st.caption(f"{data.inlet_concentration:g} mg/L inlet · {inlet_duration}")
 
+    # Assigned contribution: Codex
+    # Renders the planar concentration heatmap and outlet readouts for the selected sample
+    # index.
     def draw(frame):
         field, outlet = st.columns([1.25, 1], gap="medium")
         with field, st.container(border=True):
@@ -314,6 +366,8 @@ def planar_page():
     player(data.time, "planar", draw)
 
 
+# Assigned contribution: Codex
+# Pauses both interactive timelines when the user changes the active view.
 def stop_playback():
     for prefix in ("simulation", "planar"):
         state = st.session_state.get(f"{prefix}_playback")
@@ -321,6 +375,9 @@ def stop_playback():
             state.playing = False
 
 
+# Assigned contribution: Codex
+# Configures the Streamlit page, renders the view selector, and dispatches to the selected page
+# renderer.
 def main():
     st.set_page_config(page_title="Drug Transport Explorer", layout="wide")
     st.markdown(STYLE, unsafe_allow_html=True)

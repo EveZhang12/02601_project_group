@@ -11,6 +11,9 @@ from .parameters import load_parameters
 from .inlet import InletProfile
 from .vessel import VesselModel
 
+# Assigned contribution: Chengjun Lu
+# Extracts peak outlet level, peak time, first crossing of one percent of inlet concentration,
+# curve data, and mass-balance error.
 def summarize(result, inlet_max):
     """
     Reduce one simulation to a few numbers worth comparing.
@@ -26,6 +29,9 @@ def summarize(result, inlet_max):
             "outlet": outlet,
             "mass_balance_error": result.mass_balance_error()}
 
+# Assigned contribution: Chengjun Lu
+# Loads overrides for one case, runs the configured vessel and inlet, and returns transport
+# diagnostics and elapsed solve time.
 def run_case(case):
     """
     Run one simulation
@@ -46,6 +52,9 @@ def run_case(case):
     out.update(summarize(result, p.inlet_concentration_mg_L))
     return out
 
+# Assigned contribution: Chengjun Lu
+# Evaluates an ordered sequence of cases directly or with a multiprocessing pool, preserving the
+# original case order in the returned list.
 def run_sweep(cases, parallel=True, processes=None):
     """
     Run every case and return the results in the same order.
@@ -58,6 +67,9 @@ def run_sweep(cases, parallel=True, processes=None):
     with Pool(processes) as p:
         return p.map(run_case, cases)
 
+# Assigned contribution: Chengjun Lu
+# Creates labeled bolus cases for a list of particle radii in nm, applying shared simulation
+# settings and optional overrides.
 def radius_cases(radii_nm, duration_s=12.0, n_frames=241, **overrides):
     """
     Build bolus cases that differ only in particle radius.

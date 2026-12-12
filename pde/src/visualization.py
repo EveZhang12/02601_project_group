@@ -15,15 +15,22 @@ from .vessel import VesselModel, VesselResult
 
 LINE_COLORS = ["#1f5fa8", "#d9822b", "#2e7d5b", "#8e3b46"]  
 
+# Assigned contribution: Claude AI
+# Creates Matplotlib figures and animations for planar vessel results and sweep summaries.
 class VesselVisualizer:
     """
     Makes figures and movies from vessel simulation results.
     """
+    # Assigned contribution: Claude AI
+    # Stores and creates the output directory used for figures and animation files.
     def __init__(self, out_dir: str | Path | None = None):
         self.out = Path(out_dir) if out_dir else None
         if self.out:
             self.out.mkdir(parents=True, exist_ok=True)
 
+    # Assigned contribution: Claude AI
+    # Finishes figure layout and saves the figure when a filename and output directory are
+    # available.
     def _finish(self, fig, save):
         """
         Save the figure if a file name is given, return it.
@@ -32,6 +39,8 @@ class VesselVisualizer:
             fig.savefig(self.out / save, dpi=160)
         return fig
 
+    # Assigned contribution: Claude AI
+    # Returns image plotting bounds from the saved result's axial and transverse grid.
     @staticmethod
     def _extent(v: VesselResult):
         """
@@ -40,6 +49,8 @@ class VesselVisualizer:
         dx, dy = v.x[1] - v.x[0], v.y[1] - v.y[0]
         return [0.0, v.x[-1] + 0.5 * dx, v.y[0] - 0.5 * dy, v.y[-1] + 0.5 * dy]
 
+    # Assigned contribution: Claude AI
+    # Finds the saved frame whose timestamp is closest to the requested time in seconds.
     @staticmethod
     def _frame(v: VesselResult, t: float) -> int:
         """
@@ -47,6 +58,8 @@ class VesselVisualizer:
         """
         return int(np.argmin(np.abs(v.time - t)))
 
+    # Assigned contribution: Claude AI
+    # Plots the model's transverse velocity profile and optionally saves the figure.
     def plot_velocity_profile(self, model: VesselModel, save: str | None = None):
         """
         Plot how fast the blood moves at each point across the vessel.
@@ -66,6 +79,9 @@ class VesselVisualizer:
         ax.set_title("Blood speed: fastest in the centre", fontsize=10)
         return self._finish(fig, save)
 
+    # Assigned contribution: Claude AI
+    # Draws the selected concentration frame on an existing axis using the supplied color scale
+    # and title.
     def plot_frame(self, v: VesselResult, k: int, ax, vmax: float | None = None, title: str = ""):
         """
         Draw one heat map of the drug onto an existing plot.
@@ -79,6 +95,8 @@ class VesselVisualizer:
         ax.set_ylabel("y (mm)")
         return im
 
+    # Assigned contribution: Claude AI
+    # Creates a panel of concentration snapshots at the requested times and optionally saves it.
     def plot_snapshots(self, v: VesselResult, times=(1, 2.5, 5, 10), title: str = "",
                        save: str | None = None, vmax: float | None = None):
         """
@@ -94,6 +112,9 @@ class VesselVisualizer:
         fig.colorbar(im, ax=axes, label="drug concentration (mg/L)", shrink=0.9)
         return self._finish(fig, save)
 
+    # Assigned contribution: Claude AI
+    # Plots transverse concentration profiles at the requested times for comparison across the
+    # vessel.
     def plot_profiles(self, v: VesselResult, times=(1, 2.5, 5, 10), save: str | None = None):
         """
         Plot the drug concentration along two lines through the vessel.
@@ -117,6 +138,9 @@ class VesselVisualizer:
         a.legend(fontsize=8)
         return self._finish(fig, save)
 
+    # Assigned contribution: Claude AI
+    # Plots flow-weighted outlet curves from labeled simulations and optionally saves the
+    # resulting comparison.
     def plot_breakthrough(self, results: dict, save: str | None = None, title: str = ""):
         """
         Plot the concentration leaving the vessel over time, for several runs.
@@ -132,6 +156,8 @@ class VesselVisualizer:
         ax.legend(fontsize=8)
         return self._finish(fig, save)
 
+    # Assigned contribution: Claude AI
+    # Summarizes outlet curves and peak and arrival metrics across the particle-radius sweep.
     def plot_sweep(self, results: list, save: str | None = None):
         """
         Plot how the outlet peak changes with particle size.
@@ -153,6 +179,9 @@ class VesselVisualizer:
         b.legend(fontsize=8)
         return self._finish(fig, save)
     
+    # Assigned contribution: Claude AI
+    # Writes the saved concentration frames as an MP4 when FFmpeg is available or a GIF through
+    # Pillow otherwise, and returns the output path.
     def animate(self, v: VesselResult, fname: str = "vessel.mp4", fps: int = 12, title: str = ""):
         """
         Make a movie of the heat map changing over time.
@@ -162,6 +191,9 @@ class VesselVisualizer:
         ax.set_xlabel("x (mm) along the vessel")
         fig.colorbar(im, ax=ax, label="c (mg/L)")
 
+        # Assigned contribution: Claude AI
+        # Updates the concentration image and time label for frame k and returns the artists
+        # used by the animation.
         def update(k):                          
             im.set_data(v.concentration[k])
             ax.set_title(f"{title}t = {v.time[k]:.1f} s", fontsize=9)

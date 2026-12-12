@@ -6,6 +6,9 @@ Date: 10/22/2026
 from dataclasses import dataclass, field, replace
 import numpy as np
 
+# Assigned contribution: Eve Zhang
+# Stores planar concentration frames, grid coordinates, the velocity profile, and cumulative
+# vessel mass balances.
 @dataclass
 class VesselResult:
     """
@@ -25,6 +28,9 @@ class VesselResult:
     dt: float = 0.0
     u_profile: np.ndarray = field(default=None)
 
+    # Assigned contribution: Eve Zhang
+    # Returns the relative mass residual at the final saved time, using total inlet mass to
+    # normalize the amount unaccounted for by outflow, elimination, or storage.
     def mass_balance_error(self):
         """
         Check that no drug was lost or created by the simulation.
@@ -35,6 +41,8 @@ class VesselResult:
             return 0.0
         return abs(left) / total_in
 
+    # Assigned contribution: Eve Zhang
+    # Returns the mean concentration in mg/L across all lumen cells for each saved frame.
     def mean_lumen_concentration(self):
         """
         Average drug concentration inside the vessel at each frame.
@@ -51,6 +59,8 @@ class VesselResult:
             result[i] = lumen_part.mean()
         return result
 
+    # Assigned contribution: Eve Zhang
+    # Returns one velocity-weighted outlet concentration in mg/L for each saved frame.
     def outlet_concentration(self):
         """
         Concentration of the blood leaving the vessel at each frame.
@@ -73,6 +83,8 @@ class VesselResult:
                 result[i] = weighted.sum() / total_u
         return result
 
+    # Assigned contribution: Eve Zhang
+    # Returns a copy with concentrations and mass quantities scaled by the specified factor.
     def scaled(self, factor):
         """
         Return a copy of the result for an inlet that is `factor` times larger.
@@ -85,6 +97,8 @@ class VesselResult:
                        mass_stored=self.mass_stored * factor,
                        inlet_values=self.inlet_values * factor)
 
+# Assigned contribution: Victoria Liu
+# Defines the planar transport discretization and optional adjacent tissue layer.
 @dataclass
 class VesselModel:
     """
@@ -102,6 +116,9 @@ class VesselModel:
     tissue_diffusion: float = field(default=None)
     tissue_uptake: float = 0.0
 
+    # Assigned contribution: Victoria Liu
+    # Validates model inputs and builds the grid, row masks, transport coefficients, velocity
+    # profile, and stability limit.
     def __post_init__(self):
         """
         Set up the grid, blood speeds, wall connections and time step.
@@ -174,6 +191,8 @@ class VesselModel:
             self.dt_limited_by = "uptake"
         self.dt = self.cfl * dt
 
+    # Assigned contribution: Yudi Wu
+    # Returns the velocity values broadcast across the planar grid for plotting or diagnostics.
     def velocity_field(self):
         """
         Blood speed in every cell.
@@ -188,6 +207,9 @@ class VesselModel:
             u[j, :] = speed
         return u
 
+    # Assigned contribution: Yudi Wu
+    # Evaluates net axial and transverse fluxes, tissue uptake, and the boundary mass rates from
+    # the current field and inlet.
     def _rhs(self, c, c_in):
         """
         Determine how fast the concentration is changing in every cell.
@@ -241,6 +263,9 @@ class VesselModel:
         rates = np.array([sum_in * dy, sum_out * dy, sum_taken * dx * dy])
         return dcdt, rates
 
+    # Assigned contribution: Yudi Wu
+    # Advances one planar time step using the inlet values for the two stages and returns
+    # updated concentrations and integrated mass quantities.
     def step(self, concentration, inlet, t=0.0, inlet_next=None, dt=None):
         """
         Move the simulation forward by one time step.
@@ -267,6 +292,9 @@ class VesselModel:
         c_new = 0.5 * (concentration + c1 + dt * k2)
         return c_new, 0.5 * (r1 + r2) * dt
 
+    # Assigned contribution: Yudi Wu
+    # Runs a planar simulation from the selected initial state, splitting steps at inlet changes
+    # and recording frames and mass budgets.
     def solve(self, inlet_concentration, duration, n_frames=121, initial="empty"):
         """
         Run the whole simulation.
@@ -285,6 +313,9 @@ class VesselModel:
         else:
             value = float(inlet_concentration)
 
+            # Assigned contribution: Victoria Liu
+            # Wraps a scalar inlet concentration as a time-independent callable for use during
+            # integration.
             def cin(t):
                 return value
 
@@ -325,6 +356,8 @@ class VesselModel:
                             inlet_values=inlet_values, dt=self.dt,
                             u_profile=self.u_row.copy())
 
+    # Assigned contribution: Victoria Liu
+    # Constructs a vessel model from the shared geometry and transport parameters.
     @classmethod
     def from_parameters(cls, p):
         """

@@ -17,6 +17,9 @@ from src.visualization import VesselVisualizer
 
 RADII_NM = [0.5, 1, 2, 5, 10, 20, 50]   # small molecule up to a 50-nm nanoparticle
 
+# Assigned contribution: Chengjun Lu
+# Runs the supplied cases in serial or parallel and returns ordered results plus elapsed wall
+# time in seconds.
 def timed_sweep(cases, parallel, processes):
     """
     Run a sweep and measure how long it takes.
@@ -28,6 +31,9 @@ def timed_sweep(cases, parallel, processes):
     results = run_sweep(cases, parallel=parallel, processes=processes)
     return results, time.perf_counter() - start
 
+# Assigned contribution: Chengjun Lu
+# Parses sweep settings, compares serial and parallel runs when requested, prints summary
+# metrics, and saves the radius-sweep figure.
 def main():
     """
     Run the sweep serially and in parallel, print the speedup, save the figure.

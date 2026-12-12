@@ -1,5 +1,7 @@
-"""Systemic parameters and dosing events used by the coupled model."""
-
+"""
+Name: Chengjun Lu, Victoria Liu, Yudi Wu, Eve Zhang
+Date: 11/14/2026
+"""
 from dataclasses import asdict, dataclass
 
 import numpy as np
@@ -8,6 +10,9 @@ import numpy as np
 LOSS_PATHWAYS = ("fecal", "gut_metabolism", "liver_metabolism", "renal")
 
 
+# Assigned contribution: Victoria Liu
+# Holds volumes, flows, partitioning, absorption, and clearance inputs for the four systemic
+# compartments.
 @dataclass(frozen=True)
 class PBPKParameters:
     liver_volume_L: float = 1.0
@@ -25,6 +30,8 @@ class PBPKParameters:
     hepatic_intrinsic_clearance_L_s: float = 0.002
     renal_clearance_L_s: float = 0.001
 
+    # Assigned contribution: Victoria Liu
+    # Checks the systemic parameter values for finiteness and the required physical ranges.
     def __post_init__(self):
         positive = {"liver_volume_L", "blood_volume_L", "tissue_volume_L",
                     "liver_partition", "tissue_partition"}
@@ -35,10 +42,16 @@ class PBPKParameters:
             if getattr(self, name) > 1:
                 raise ValueError(f"{name} must be in [0, 1]")
 
+    # Assigned contribution: Victoria Liu
+    # Serializes the systemic configuration into a dictionary for model configuration or result
+    # metadata.
     def to_dict(self):
         return asdict(self)
 
 
+# Assigned contribution: Eve Zhang
+# Represents an oral or IV administration with amount in mg and timing in seconds. A positive
+# duration represents an infusion.
 @dataclass(frozen=True)
 class Dose:
     route: str
@@ -46,6 +59,9 @@ class Dose:
     time_s: float = 0.0
     duration_s: float = 0.0
 
+    # Assigned contribution: Eve Zhang
+    # Validates dose route, amount, start, and duration, including the restriction on oral
+    # infusions.
     def __post_init__(self):
         if self.route not in ("oral", "iv"):
             raise ValueError("route must be 'oral' or 'iv'")
@@ -57,6 +73,8 @@ class Dose:
         if not np.isfinite(self.end_s) or (self.duration_s > 0 and self.end_s <= self.time_s):
             raise ValueError("dose end must be finite and representably after its start")
 
+    # Assigned contribution: Eve Zhang
+    # Returns the scheduled dose end in seconds as the sum of start time and duration.
     @property
     def end_s(self):
         return self.time_s + self.duration_s

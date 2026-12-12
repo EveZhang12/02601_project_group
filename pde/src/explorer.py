@@ -1,5 +1,7 @@
-"""Read model outputs and prepare the arrays used by the explorer."""
-
+"""
+Name: Chengjun Lu, Victoria Liu, Yudi Wu, Eve Zhang
+Date: 11/20/2026
+"""
 import csv
 from dataclasses import dataclass, replace
 import json
@@ -25,6 +27,9 @@ PLANAR_SCENARIOS = ("Constant Inlet", "Bolus")
 FIT_STAGES = {"IV Training": "iv", "Oral Training": "oral", "Oral Holdout": "holdout"}
 
 
+# Assigned contribution: Eve Zhang
+# Bundles sampled coupled-model amounts, concentrations, transfer rates, and vessel-grid
+# geometry for the interactive timeline.
 @dataclass(frozen=True)
 class TwoWayPlayback:
     time: np.ndarray
@@ -41,6 +46,9 @@ class TwoWayPlayback:
     infusion_end: float
 
 
+# Assigned contribution: Eve Zhang
+# Bundles sampled planar concentration fields, grid edges, outlet values, and inlet settings for
+# the planar timeline.
 @dataclass(frozen=True)
 class PlanarPlayback:
     time: np.ndarray
@@ -52,6 +60,9 @@ class PlanarPlayback:
     pulse_duration: float | None
 
 
+# Assigned contribution: Eve Zhang
+# Converts cumulative model exchanges into displayed interval transfer rates in mg/s, including
+# directional systemic exchanges.
 def transfer_rates(result):
     """Convert cumulative exchanges to mean rates over adjacent saved frames."""
     dt = np.diff(result.time)
@@ -59,6 +70,9 @@ def transfer_rates(result):
     local = result.local_result
     units = result.parameters.n_units
 
+    # Assigned contribution: Eve Zhang
+    # Converts cumulative mass differences to mean rates over consecutive saved times and
+    # supplies a first-frame value.
     def interval_rates(amounts):
         return np.r_[0.0, amounts / dt]
 
@@ -81,6 +95,9 @@ def transfer_rates(result):
     }
 
 
+# Assigned contribution: Victoria Liu
+# Loads the scenario and dose, solves the axisymmetric coupled model on the display grid, and
+# packages concentrations and transfers for playback.
 def solve_two_way(scenario, dose_mg, config=ROOT / "data" / "twoway_demo.json"):
     route, duration, infusion = SCENARIOS[scenario]
     parameters = load_twoway_parameters(config)
@@ -112,6 +129,9 @@ def solve_two_way(scenario, dose_mg, config=ROOT / "data" / "twoway_demo.json"):
     )
 
 
+# Assigned contribution: Eve Zhang
+# Returns the named time series for the selected anatomy display mode together with its common
+# unit, mg or mg/L.
 def anatomy_quantities(data, mode):
     """Series colored on the body diagram, with one common unit per mode."""
     if mode == "Concentration":
@@ -121,6 +141,9 @@ def anatomy_quantities(data, mode):
     return amounts, "mg"
 
 
+# Assigned contribution: Yudi Wu
+# Builds a planar model for the specified inlet scenario and returns its time series, grid
+# edges, and concentration field for playback.
 def solve_planar(scenario):
     parameters = load_parameters(geometry="planar", nx=60, ny=16)
     concentration = parameters.inlet_concentration_mg_L
@@ -139,7 +162,13 @@ def solve_planar(scenario):
     )
 
 
+# Assigned contribution: Victoria Liu
+# Loads the predictions, observations, and stored RMSE for one dataset. Missing prediction or
+# observation rows raise ValueError.
 def read_fit(stage, folder=FIT_DIR):
+    # Assigned contribution: Victoria Liu
+    # Reads the requested CSV from the fit folder, retaining rows for the selected stage sorted
+    # by simulated time.
     def table(name):
         with (folder / name).open(encoding="utf-8", newline="") as stream:
             return sorted((row for row in csv.DictReader(stream) if row["stage"] == stage),
@@ -154,6 +183,9 @@ def read_fit(stage, folder=FIT_DIR):
     return curves, observed, rmse
 
 
+# Assigned contribution: Victoria Liu
+# Returns per-route display labels using completed comparison results or the saved progress and
+# planned durations.
 def fine_grid_labels(report):
     """Format each saved window independently of the supervisor's overall status."""
     active = report.get("active", "")

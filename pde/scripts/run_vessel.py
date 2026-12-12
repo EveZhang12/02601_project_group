@@ -13,6 +13,9 @@ sys.path.insert(0, str(ROOT))
 from src import load_parameters, VesselModel, InletProfile, BolusInlet
 from src.visualization import VesselVisualizer
 
+# Assigned contribution: Chengjun Lu
+# Parses the output and movie options, runs constant-inlet, bolus, and particle-size examples,
+# and writes figures plus optional animations.
 def main():
     """
     Run the vessel demos and save all figures and mp4s.

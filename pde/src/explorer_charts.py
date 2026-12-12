@@ -1,4 +1,7 @@
-"""Interactive figures for the Streamlit explorer."""
+"""
+Name: Chengjun Lu, Victoria Liu, Yudi Wu, Eve Zhang
+Date: 11/20/2026
+"""
 
 from base64 import b64encode
 from functools import lru_cache
@@ -59,18 +62,25 @@ TRANSFER_EDGES = {
 FONT = "system-ui, -apple-system, Segoe UI, sans-serif"
 
 
+# Assigned contribution: Codex
+# Encodes the torso image as an embeddable data URI for figures without a page URL.
 @lru_cache(maxsize=1)
 def embedded_anatomy_image():
     image = (ROOT / "static" / "anatomy-torso.png").read_bytes()
     return "data:image/png;base64," + b64encode(image).decode("ascii")
 
 
+# Assigned contribution: Codex
+# Loads and caches the anatomy image mask used to locate the region overlays.
 @lru_cache(maxsize=1)
 def anatomy_mask():
     with Image.open(ROOT / "static" / "anatomy-regions.png") as image:
         return image.convert("P")
 
 
+# Assigned contribution: Codex
+# Builds a transparent overlay for the anatomy regions using the supplied opacity levels and
+# configured colors.
 @lru_cache(maxsize=128)
 def organ_overlay(opacities):
     mask = anatomy_mask().copy()
@@ -81,16 +91,24 @@ def organ_overlay(opacities):
     return "data:image/png;base64," + b64encode(buffer.getvalue()).decode("ascii")
 
 
+# Assigned contribution: Codex
+# Normalizes a displayed quantity relative to its peak so anatomy colors can track changes over
+# time.
 def quantity_level(value, peak):
     # Keep small values visible while holding the scale fixed over the full playback.
     return float(np.sqrt(np.clip(value/peak, 0, 1))) if peak else 0.
 
 
+# Assigned contribution: Codex
+# Maps a named compartment and intensity level to its display color.
 def quantity_color(name, level):
     rgb = (round(start+(end-start)*level) for start, end in zip(QUANTITY_EMPTY, REGION_COLORS[name]))
     return "rgb({},{},{})".format(*rgb)
 
 
+# Assigned contribution: Codex
+# Creates a Plotly figure with the shared visual defaults and the requested height and legend
+# setting.
 def chart(height, *, legend=False):
     fig = go.Figure()
     fig.update_layout(
@@ -105,16 +123,22 @@ def chart(height, *, legend=False):
     return fig
 
 
+# Assigned contribution: Codex
+# Adds a line segment between two plot coordinates using the specified color.
 def line_shape(fig, start, end, color):
     fig.add_shape(type="line", x0=start[0], y0=start[1], x1=end[0], y1=end[1],
                   line=dict(color=color, width=1))
 
 
+# Assigned contribution: Codex
+# Adds a circular plot shape with the given center, radius, fill, and optional outline.
 def dot(fig, x, y, radius, fill, outline=None):
     fig.add_shape(type="circle", x0=x-radius, x1=x+radius, y0=y-radius, y1=y+radius,
                   fillcolor=fill, line=dict(color=outline, width=1.6 if outline else 0))
 
 
+# Assigned contribution: Codex
+# Draws a routed flow arrow and optionally attaches hover text describing the transfer.
 def flow_arrow(fig, points, width, color, label=None):
     start, end = np.asarray(points)
     samples = np.linspace(start, end, 16)
@@ -131,6 +155,9 @@ def flow_arrow(fig, points, width, color, label=None):
                        arrowsize=1.05, captureevents=False)
 
 
+# Assigned contribution: Codex
+# Adds the peripheral-tissue summary strip with vascular and tissue values, units, and selection
+# styling.
 def peripheral_strip(fig, selected, values, levels, unit):
     color = BLUE if selected else INK
     line_shape(fig, (300, 137), (300, 123), "#BCCBDE")
@@ -149,6 +176,9 @@ def peripheral_strip(fig, selected, values, levels, unit):
                            font=dict(color=INK, size=12))
 
 
+# Assigned contribution: Codex
+# Builds a frame-specific selectable anatomy diagram with organ shading and readouts. Uses an
+# embedded asset when no page URL is supplied.
 def flow_diagram(data, frame, selected, *, mode="Concentration", page_url=None):
     quantities, unit = anatomy_quantities(data, mode)
     displayed = {name: series for name, series in zip(COMPARTMENTS[:2], data.amounts.T[:2])}
@@ -169,6 +199,9 @@ def flow_diagram(data, frame, selected, *, mode="Concentration", page_url=None):
 
     hit_x, hit_y, hit_names, hit_amounts = [], [], [], []
 
+    # Assigned contribution: Codex
+    # Collects chart coordinates, compartment identifiers, and hover text for selectable markers
+    # on the anatomy diagram.
     def hotspot(x, y, name, text):
         hit_x.append(x)
         hit_y.append(y)
@@ -228,10 +261,15 @@ def flow_diagram(data, frame, selected, *, mode="Concentration", page_url=None):
     return fig
 
 
+# Assigned contribution: Eve Zhang
+# Returns whether the frame represents the dosing event or falls before the end of an infusion.
 def dosing_active(data, frame):
     return frame == 0 or data.time[frame] < data.infusion_end
 
 
+# Assigned contribution: Codex
+# Builds a selectable compartment map with rate-dependent arrows, transfer hover labels in mg/s,
+# and an indicator for the dose route.
 def transfer_map(data, frame, selected):
     fig = chart(200)
     nodes = tuple(TRANSFER_NODES)
@@ -276,6 +314,9 @@ def transfer_map(data, frame, selected):
     return fig
 
 
+# Assigned contribution: Eve Zhang
+# Plots named time series against seconds and marks the active playback frame with a vertical
+# line.
 def series_chart(time, series, *, frame, y_label, height=214):
     fig = chart(height, legend=len(series) > 1)
     for (label, values), color in zip(series.items(), (BLUE, TEAL)):
@@ -291,6 +332,9 @@ def series_chart(time, series, *, frame, y_label, height=214):
     return fig
 
 
+# Assigned contribution: Eve Zhang
+# Plots one concentration field in mg/L on the supplied cell edges in mm, using a common color
+# scale across all frames and an optional vessel wall marker.
 def concentration_chart(field, frame, x_edges, y_edges, *, radial, radius=None):
     # Keep the display scale fixed throughout the run, including the zero-dose initial frame.
     maximum = float(np.max(field)) or 1.0
@@ -309,6 +353,9 @@ def concentration_chart(field, frame, x_edges, y_edges, *, radial, radius=None):
     return fig
 
 
+# Assigned contribution: Victoria Liu
+# Plots predicted concentration and measured means with standard deviation bars, converting time
+# to hours.
 def fit_chart(curves, observations):
     fig = chart(410, legend=True)
     fig.update_layout(margin=dict(l=7, r=9, t=34, b=7))

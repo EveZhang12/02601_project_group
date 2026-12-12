@@ -8,6 +8,9 @@ import math
 kB = 1.380649e-23   # Boltzmann constant
 NA = 6.02214076e23  # Avogadro constant
 
+# Assigned contribution: Yudi Wu
+# Estimates a spherical molecule's radius from molecular weight and density, returning the
+# radius in nm.
 def radius_from_molecular_weight(mw: float, density=1.3) -> float:
     """
     Estimate the radius of a molecule from its molecular weight.
@@ -27,6 +30,9 @@ def radius_from_molecular_weight(mw: float, density=1.3) -> float:
     r = (3 * vol / (4 * math.pi)) ** (1 / 3)
     return r
 
+# Assigned contribution: Yudi Wu
+# Computes the Stokes–Einstein diffusion coefficient in mm²/s from viscosity, temperature, and
+# either a supplied or estimated radius.
 def stokes_einstein_mm2_s(mw: float, mu: float, T=310.15, radius_nm=None) -> float:
     """
     Compute the diffusion coefficient of a molecule.

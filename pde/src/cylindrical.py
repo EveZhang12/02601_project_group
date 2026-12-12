@@ -1,7 +1,6 @@
-"""Conservative cell-centred finite volumes in a straight circular vessel.
-
-Coordinates are (r, theta, x), lengths mm, time s and concentration mg/L.
-The centreline is a zero-area face, not a collection of point unknowns.
+"""
+Name: Chengjun Lu, Victoria Liu, Yudi Wu, Eve Zhang
+Date: 11/14/2026
 """
 
 from dataclasses import dataclass, field, replace
@@ -11,6 +10,9 @@ import numpy as np
 MM3_TO_L = 1e-6
 
 
+# Assigned contribution: Yudi Wu
+# Stores the inlet, outlet, elimination, and signed wall mass rates in mg/s for a representative
+# cylindrical unit.
 @dataclass(frozen=True)
 class TransportRates:
     """Single-unit drug rates, already converted to mg/s."""
@@ -20,6 +22,9 @@ class TransportRates:
     wall_mg_s: float
 
 
+# Assigned contribution: Chengjun Lu
+# Holds saved cylindrical concentrations, grid geometry, and cumulative mass budgets. Summary
+# outputs can omit the full concentration field.
 @dataclass
 class CylindricalVesselResult:
     time: np.ndarray
@@ -29,7 +34,7 @@ class CylindricalVesselResult:
     x_edges: np.ndarray
     r_edges: np.ndarray
     theta_edges: np.ndarray
-    concentration: np.ndarray | None  # (frame, r, theta, x), or omitted when storing observables only
+    concentration: np.ndarray | None  # (frame, r, theta, x)
     cell_volumes: np.ndarray  # mm^3
     cross_section_areas: np.ndarray  # (r, theta), mm^2
     u_profile: np.ndarray  # sector-area averaged velocity, mm/s
@@ -51,10 +56,15 @@ class CylindricalVesselResult:
     initial_tissue_mass_mg: float
     outlet_values_mg_L: np.ndarray | None = None
 
+    # Assigned contribution: Chengjun Lu
+    # Computes volumetric cross-section flow in mm³/s by summing axial velocity times cell area.
     @property
     def flow_rate_mm3_s(self):
         return float(np.sum(self.u_profile * self.cross_section_areas))
 
+    # Assigned contribution: Chengjun Lu
+    # Returns the mass residual in mg at each saved time for the total, blood, or tissue budget.
+    # An unknown compartment raises ValueError.
     def mass_balance_residual(self, compartment="total"):
         if compartment == "blood":
             return self.initial_blood_mass_mg + self.mass_in - self.mass_out - self.mass_wall_net - self.mass_blood
@@ -64,12 +74,17 @@ class CylindricalVesselResult:
             raise ValueError("compartment must be total, blood, or tissue")
         return self.initial_mass_mg + self.mass_in - self.mass_out - self.mass_eliminated - self.mass_stored
 
+    # Assigned contribution: Chengjun Lu
+    # Returns the maximum absolute total-budget residual normalized by the available mass scale.
     def mass_balance_error(self):
         """Maximum budget residual over ALL saved frames, normalized by supply."""
         scale = max(self.initial_mass_mg + float(np.max(self.mass_in)),
                     float(np.max(self.mass_stored)), np.finfo(float).tiny)
         return float(np.max(np.abs(self.mass_balance_residual())) / scale)
 
+    # Assigned contribution: Chengjun Lu
+    # Returns separate normalized residual maxima for the total, blood, and tissue budgets using
+    # one common mass scale.
     def mass_balance_errors(self):
         """All budgets use the same total initial-plus-administered mass scale."""
         scale = max(self.initial_mass_mg + float(np.max(self.mass_in)),
@@ -77,12 +92,18 @@ class CylindricalVesselResult:
         return {name: float(np.max(np.abs(self.mass_balance_residual(name))) / scale)
                 for name in ("total", "blood", "tissue")}
 
+    # Assigned contribution: Yudi Wu
+    # Returns the volume-weighted mean blood concentration in mg/L at each time. Summary results
+    # recover the mean from stored blood mass and volume.
     def mean_lumen_concentration(self):
         volumes = self.cell_volumes[self.lumen_rows]
         if self.concentration is None:
             return self.mass_blood / (MM3_TO_L * volumes.sum())
         return np.sum(self.concentration[:, self.lumen_rows] * volumes, axis=(1, 2, 3)) / volumes.sum()
 
+    # Assigned contribution: Yudi Wu
+    # Returns the volume-weighted mean tissue concentration in mg/L. An absent tissue layer
+    # raises ValueError.
     def mean_tissue_concentration(self):
         if not self.tissue_rows.any():
             raise ValueError("this result has no tissue layer")
@@ -91,6 +112,9 @@ class CylindricalVesselResult:
             return self.mass_tissue / (MM3_TO_L * volumes.sum())
         return np.sum(self.concentration[:, self.tissue_rows] * volumes, axis=(1, 2, 3)) / volumes.sum()
 
+    # Assigned contribution: Yudi Wu
+    # Returns the flow-weighted outlet concentration in mg/L, reusing saved outlet values when
+    # present and returning zeros when flow is zero.
     def outlet_concentration(self):
         if self.outlet_values_mg_L is not None:
             return self.outlet_values_mg_L
@@ -99,6 +123,9 @@ class CylindricalVesselResult:
             return np.zeros(len(self.time))
         return np.sum(self.concentration[..., -1] * weights, axis=(1, 2)) / weights.sum()
 
+    # Assigned contribution: Yudi Wu
+    # Copies the result with all stored concentrations and mass quantities multiplied by a
+    # finite, nonnegative factor. Grid geometry stays the same.
     def scaled(self, factor):
         if not np.isfinite(factor) or factor < 0:
             raise ValueError("scale factor must be finite and non-negative")
@@ -108,6 +135,9 @@ class CylindricalVesselResult:
         return replace(self, **{name: getattr(self, name) * factor for name in names if getattr(self, name) is not None})
 
 
+# Assigned contribution: Victoria Liu
+# Represents the finite-volume vessel and optional tissue layer on a radial, angular, and axial
+# grid, with an axisymmetric mode.
 @dataclass
 class CylindricalVesselModel:
     diffusion_coefficient: float
@@ -128,6 +158,9 @@ class CylindricalVesselModel:
     tissue_mesh_beta: float = 0.0
     axisymmetric: bool = field(default=False, kw_only=True)
 
+    # Assigned contribution: Codex
+    # Validates geometry and coefficients, builds cell and face geometry, and precomputes
+    # velocity, flux coefficients, and the stable time step.
     def __post_init__(self):
         for name in ("vessel_length", "vessel_radius"):
             if not np.isfinite(getattr(self, name)) or getattr(self, name) <= 0:
@@ -242,6 +275,9 @@ class CylindricalVesselModel:
         if metabolism[limiting_cell] > max(flow[limiting_cell], diffusion[limiting_cell]):
             self.dt_limited_by = "metabolism"
 
+    # Assigned contribution: Victoria Liu
+    # Constructs a cylindrical model from vessel parameters, forwarding the requested
+    # axisymmetry setting.
     @classmethod
     def from_parameters(cls, p, *, axisymmetric=False):
         return cls(p.diffusion_coefficient_mm2_s, p.length_mm, p.radius_mm,
@@ -252,14 +288,21 @@ class CylindricalVesselModel:
                    tissue_metabolism_s_inv=p.tissue_metabolism_s_inv, tissue_mesh_beta=p.tissue_mesh_beta,
                    axisymmetric=axisymmetric)
 
+    # Assigned contribution: Yudi Wu
+    # Returns the axial velocity field broadcast to the cylindrical concentration grid.
     def velocity_field(self):
         """Sector-average velocity, broadcast over all axial cells (mm/s)."""
         return np.broadcast_to(self.u_profile[..., None], self.shape).copy()
 
+    # Assigned contribution: Yudi Wu
+    # Evaluates the continuous axial velocity profile at radius r in mm.
     def continuous_velocity(self, r):
         """Pointwise Poiseuille profile, for plots and analytical comparisons."""
         return 2 * self.u_mean * np.maximum(1 - (np.asarray(r) / self.R)**2, 0)
 
+    # Assigned contribution: Yudi Wu
+    # Reconstructs axial face concentrations with a limiter and evaluates advective and
+    # diffusive fluxes using the specified inlet concentration.
     def _axial_fluxes(self, c, c_in):
         ext = np.empty((self.nr_total, self.ntheta, self.nx + 4))
         ext[..., 2:-2] = c
@@ -275,6 +318,9 @@ class CylindricalVesselModel:
         flux_x[..., 1:-1] -= self.K_x * (c[..., 1:] - c[..., :-1])
         return flux_x
 
+    # Assigned contribution: Yudi Wu
+    # Returns cell concentration derivatives and the boundary, elimination, and wall rates. The
+    # angular flux term is included for non-axisymmetric grids.
     def _rhs(self, c, c_in):
         flux_x = self._axial_fluxes(c, c_in)
         flux_r = np.zeros((self.nr_total + 1, self.ntheta, self.nx))
@@ -293,6 +339,9 @@ class CylindricalVesselModel:
                                     np.sum(uptake*self.cell_volumes), wall_rate])
         return -net / self.cell_volumes - uptake, rates
 
+    # Assigned contribution: Yudi Wu
+    # Evaluates transport for input cell concentrations and an inlet in mg/L, returning the
+    # concentration derivative and a structured set of rates.
     def evaluate_transport(self, concentration, inlet):
         """Pure RHS evaluation; never advances time or modifies input/model state.
 
@@ -302,6 +351,9 @@ class CylindricalVesselModel:
         change, rates = self._rhs(concentration, inlet)
         return change, TransportRates(*map(float, rates))
 
+    # Assigned contribution: Codex
+    # Advances one two-stage time step using current and optional end-of-step inlet values,
+    # returning updated concentrations and integrated mass transfers.
     def step(self, concentration, inlet, t=0.0, inlet_next=None, dt=None):
         if inlet_next is None:
             inlet_next = inlet
@@ -312,6 +364,9 @@ class CylindricalVesselModel:
         k2, rates2 = self._rhs(stage, inlet_next)
         return 0.5 * (concentration + stage + dt * k2), 0.5 * dt * (rates1 + rates2)
 
+    # Assigned contribution: Codex
+    # Integrates the vessel model over the requested duration in seconds, honoring inlet
+    # breakpoints and saving fields and mass budgets at regular output times.
     def solve(self, inlet_concentration, duration, n_frames=121, initial="empty", max_dt=None):
         if not np.isfinite(duration) or duration < 0:
             raise ValueError("duration must be finite and non-negative")
@@ -321,6 +376,8 @@ class CylindricalVesselModel:
             raise ValueError("max_dt must be finite and positive")
         cin = inlet_concentration if callable(inlet_concentration) else lambda t: float(inlet_concentration)
 
+        # Assigned contribution: Codex
+        # Evaluates the inlet at time t and rejects values that are negative or non-finite.
         def inlet(t):
             value = float(cin(t))
             if not np.isfinite(value) or value < 0:
@@ -389,6 +446,9 @@ class CylindricalVesselModel:
             initial_blood_mass_mg=initial_blood, initial_tissue_mass_mg=initial_tissue)
 
 
+# Assigned contribution: Victoria Liu
+# Builds a cylindrical or planar model according to the supplied geometry setting and rejects
+# unsupported geometries.
 def create_model(parameters):
     """Default to a circular vessel; the legacy planar class remains public."""
     if parameters.geometry == "cylindrical":

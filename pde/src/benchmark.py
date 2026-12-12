@@ -15,6 +15,9 @@ from src import load_parameters, VesselModel
 
 DURATION_S = 10.0
 
+# Assigned contribution: Claude AI
+# Times ten-second vessel solves at several transverse grid sizes and reports the time-step
+# constraint, elapsed time, and time per cell per step.
 def main():
     """
     Time one 10-second run for several grid sizes and print a table.

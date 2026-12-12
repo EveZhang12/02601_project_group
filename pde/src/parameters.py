@@ -10,6 +10,9 @@ from .diffusion import stokes_einstein_mm2_s
 
 DATA_DIR = Path(__file__).resolve().parents[1] / "data"
 
+# Assigned contribution: Victoria Liu
+# Holds vessel geometry, transport and inlet settings, and solver controls with the units used
+# by the numerical model.
 @dataclass
 class VesselParameters:
     """
@@ -43,6 +46,9 @@ class VesselParameters:
     tissue_metabolism_s_inv: float = 0.0
     tissue_mesh_beta: float = 0.0
 
+    # Assigned contribution: Victoria Liu
+    # Returns the specified or computed molecular diffusion coefficient in mm²/s from the
+    # configured physical inputs.
     @property
     def diffusion_coefficient_mm2_s(self):
         """
@@ -57,6 +63,8 @@ class VesselParameters:
                                   self.temperature_k, self.molecular_radius_nm)
         return D
 
+    # Assigned contribution: Victoria Liu
+    # Returns the dimensionless Péclet number used to compare advection with diffusion.
     def peclet_number(self):
         """
         Compare how fast blood carries the drug with how fast it spreads sideways.
@@ -70,12 +78,16 @@ class VesselParameters:
         Pe = self.mean_velocity_mm_s * self.radius_mm / D
         return Pe
 
+    # Assigned contribution: Victoria Liu
+    # Serializes the parameter fields into a plain dictionary.
     def to_dict(self):
         """
         Turn into a dictionary.
         """
         return asdict(self)
 
+    # Assigned contribution: Victoria Liu
+    # Formats a compact text summary of the vessel setup and derived transport quantities.
     def summary(self):
         """
         Returns one-line description of the main settings.
@@ -88,6 +100,9 @@ class VesselParameters:
                 + " " + str(self.inlet_concentration_mg_L) + " mg/L")
         return text
 
+# Assigned contribution: Victoria Liu
+# Reads the vessel JSON, normalizes field names, applies keyword overrides, and validates the
+# resulting geometry and physical parameters.
 def load_parameters(path=DATA_DIR / "vessel_params.json", **overrides):
     """
     Read the settings from the JSON file and check that they make sense.

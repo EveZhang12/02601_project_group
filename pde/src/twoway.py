@@ -1,7 +1,6 @@
-"""Four systemic drug amounts + a spatial peripheral bed, advanced together.
-
-No independent peripheral ODE and no precomputed blood input are used. A single
-representative PDE is scaled by n_units; central blood excludes that vascular bed.
+"""
+Name: Chengjun Lu, Victoria Liu, Yudi Wu, Eve Zhang
+Date: 11/22/2026
 """
 
 from copy import deepcopy
@@ -20,12 +19,18 @@ SYSTEMIC_COMPARTMENTS = ("Stomach", "Intestine", "Liver", "Central Blood")
 DEFAULT_PARAMETERS = Path(__file__).resolve().parents[1] / "data" / "twoway_demo.json"
 
 
+# Assigned contribution: Victoria Liu
+# Groups systemic and vessel parameters with the scale factor for the representative peripheral
+# bed.
 @dataclass(frozen=True)
 class TwoWayParameters:
     systemic: PBPKParameters
     vessel: VesselParameters
     n_units: float | None = None
 
+    # Assigned contribution: Codex
+    # Validates the bed scale and consistency of vessel geometry, flow, and the coupled systemic
+    # configuration.
     def __post_init__(self):
         if not isinstance(self.systemic, PBPKParameters) or not isinstance(self.vessel, VesselParameters):
             raise ValueError("systemic and vessel must be their respective parameter objects")
@@ -50,16 +55,25 @@ class TwoWayParameters:
         if not np.isclose(v.tissue_partition_coefficient, p.tissue_partition, rtol=1e-12, atol=0):
             raise ValueError("systemic and local tissue partition coefficients must match")
 
+    # Assigned contribution: Victoria Liu
+    # Serializes the coupled configuration into dictionaries for the systemic and vessel inputs
+    # and the bed scale.
     def to_dict(self):
         return {"systemic": self.systemic.to_dict(), "vessel": self.vessel.to_dict(), "n_units": self.n_units}
 
 
+# Assigned contribution: Victoria Liu
+# Loads a JSON coupled-model configuration and constructs validated systemic and vessel
+# parameter objects.
 def load_twoway_parameters(path=DEFAULT_PARAMETERS):
     with open(path, encoding="utf-8") as handle:
         data = json.load(handle)
     return TwoWayParameters(PBPKParameters(**data["systemic"]), VesselParameters(**data["vessel"]), data.get("n_units"))
 
 
+# Assigned contribution: Chengjun Lu
+# Holds the jointly sampled systemic amounts, local vessel results, and cumulative exchange and
+# elimination ledgers.
 @dataclass
 class TwoWayResult:
     time: np.ndarray
@@ -76,42 +90,73 @@ class TwoWayResult:
     interface_residual_mg: np.ndarray
     stats: dict
 
+    # Assigned contribution: Chengjun Lu
+    # Returns the sampled central blood concentration in mg/L from mass divided by the central
+    # blood volume.
     @property
     def blood_concentration(self):
         return self.systemic_amounts_mg[:, 3]/self.parameters.systemic.blood_volume_L
 
+    # Assigned contribution: Chengjun Lu
+    # Returns the sampled liver concentration in mg/L by dividing liver drug amount by liver
+    # volume.
     @property
     def liver_concentration(self):
         return self.systemic_amounts_mg[:, 2]/self.parameters.systemic.liver_volume_L
 
+    # Assigned contribution: Chengjun Lu
+    # Scales the representative vessel's blood mass to the total peripheral vascular amount in
+    # mg.
     @property
     def peripheral_vascular_amount_mg(self):
         return self.parameters.n_units*self.local_result.mass_blood
 
+    # Assigned contribution: Chengjun Lu
+    # Scales the representative tissue inventory to the total peripheral tissue amount in mg.
     @property
     def peripheral_tissue_amount_mg(self):
         return self.parameters.n_units*self.local_result.mass_tissue
 
+    # Assigned contribution: Chengjun Lu
+    # Scales the representative tissue's cumulative elimination to the total peripheral mass
+    # removed in mg.
     @property
     def peripheral_eliminated_mg(self):
         return self.parameters.n_units*self.local_result.mass_eliminated
 
+    # Assigned contribution: Chengjun Lu
+    # Sums systemic, peripheral blood, and peripheral tissue mass at each saved time in mg.
     @property
     def stored_mass_mg(self):
         return self.systemic_amounts_mg.sum(axis=1)+self.peripheral_vascular_amount_mg+self.peripheral_tissue_amount_mg
 
+    # Assigned contribution: Eve Zhang
+    # Returns the per-frame discrepancy between supplied mass and mass stored or eliminated, in
+    # mg.
     def mass_balance_residual(self):
         return self.initial_mass_mg+self.administered_mg-self.stored_mass_mg-self.ode_losses_mg.sum(axis=1)-self.peripheral_eliminated_mg
 
+    # Assigned contribution: Yudi Wu
+    # Returns the normalization scale for mass checks from initial and administered mass,
+    # bounded away from zero.
     def mass_scale_mg(self):
         return max(self.initial_mass_mg+float(self.administered_mg.max()), np.finfo(float).tiny)
 
+    # Assigned contribution: Eve Zhang
+    # Returns the largest absolute total mass residual over saved times divided by the mass
+    # scale.
     def mass_balance_error(self):
         return float(np.max(np.abs(self.mass_balance_residual()))/self.mass_scale_mg())
 
+    # Assigned contribution: Yudi Wu
+    # Returns the largest absolute discrepancy in central-to-peripheral interface accounting
+    # divided by the mass scale.
     def interface_balance_error(self):
         return float(np.max(np.abs(self.interface_residual_mg))/self.mass_scale_mg())
 
+    # Assigned contribution: Victoria Liu
+    # Checks the central blood ledger by comparing its saved inventory with its initial mass, IV
+    # dosing, and cumulative fluxes and losses.
     def central_mass_balance_residual(self):
         iv = np.zeros(len(self.time))
         for d in self.doses:
@@ -122,9 +167,15 @@ class TwoWayResult:
                 +self.central_exchange_mg-self.systemic_amounts_mg[:, 3])
 
 
+# Assigned contribution: Codex
+# Couples the four systemic amounts to the representative cylindrical transport grid and
+# advances both with a shared time step.
 class TwoWayModel:
     """Joint solver. In axisymmetric mode, local arrays have shape (r, 1, x)."""
 
+    # Assigned contribution: Codex
+    # Copies and validates parameters, constructs the local model, and combines transport and
+    # systemic constraints into the step limit.
     def __init__(self, parameters=None, *, axisymmetric=False):
         self.parameters = deepcopy(parameters if parameters is not None else load_twoway_parameters())
         # Revalidate copies so later mutations of user parameter objects cannot
@@ -141,6 +192,9 @@ class TwoWayModel:
         self.dt = min(self.local_model.dt, self.macro_dt)
         self.volume_litres = self.local_model.cell_volumes*MM3_TO_L
 
+    # Assigned contribution: Codex
+    # Computes systemic and local derivatives, transport ledgers in mg/s, and the instantaneous
+    # interface closure residual.
     def evaluate_rhs(self, systemic_amounts, concentration, infusion_rate_mg_s=0.0):
         """Pure joint RHS. Returned ledgers: four ODE losses, four local fluxes,
         signed central exchange, and signed hepatic exchange. All rates in mg/s.
@@ -152,6 +206,9 @@ class TwoWayModel:
         interface_rate_residual = ledgers[8]+n*(float(np.sum(dc*self.volume_litres))+transport.eliminated_mg_s)
         return da, dc, ledgers, interface_rate_residual
 
+    # Assigned contribution: Codex
+    # Evaluates gastric emptying, absorption, systemic clearance, liver exchange, and net
+    # exchange with the peripheral bed.
     def _systemic_rates(self, systemic_amounts, transport, infusion_rate_mg_s):
         p, n = self.parameters.systemic, self.n_units
         stomach, intestine, liver, blood = systemic_amounts
@@ -173,6 +230,9 @@ class TwoWayModel:
                             transport.eliminated_mg_s, transport.wall_mg_s, central_exchange, hepatic_exchange])
         return da, ledgers
 
+    # Assigned contribution: Codex
+    # Advances both models by one two-stage step and returns updated states, integrated ledgers,
+    # and the stage interface residuals.
     def step(self, amounts, concentration, infusion_rate_mg_s=0.0, dt=None):
         h = self.dt if dt is None else dt
         da1, dc1, ledger1, residual1 = self.evaluate_rhs(amounts, concentration, infusion_rate_mg_s)
@@ -181,6 +241,9 @@ class TwoWayModel:
         return (0.5*(amounts+a1+h*da2), 0.5*(concentration+c1+h*dc2),
                 0.5*h*(ledger1+ledger2), np.abs([residual1, residual2]))
 
+    # Assigned contribution: Codex
+    # Runs a dosing schedule with optional initial states, output sampling, field storage, and a
+    # progress callback, returning the coupled result.
     def solve(self, doses, duration, n_frames=201, initial_systemic_amounts=None,
               initial_local="empty", max_dt=None, *, backend="cpu", method="ssprk2",
               sample_times_s=None, store_fields=True, progress_callback=None):
@@ -193,6 +256,9 @@ class TwoWayModel:
                            max_dt, backend=backend, method=method, sample_times_s=sample_times_s,
                            store_fields=store_fields, progress_callback=progress_callback)
 
+    # Assigned contribution: Codex
+    # Validates inputs, integrates between dose and output events, and accumulates budgets.
+    # Optional checkpoint state enables resuming supported CPU summary runs.
     def _solve(self, doses, duration, n_frames=201, initial_systemic_amounts=None,
                initial_local="empty", max_dt=None, *, backend="cpu", method="ssprk2",
                sample_times_s=None, store_fields=True, progress_callback=None,
@@ -248,6 +314,9 @@ class TwoWayModel:
                     raise ValueError("infusion rate must be finite")
                 if d.end_s <= duration:
                     boundaries.add(float(d.end_s))
+        # Assigned contribution: Codex
+        # Sums the active infusion rates in mg/s at time t, excluding doses at or past their end
+        # time.
         def infusion_rate(t):
             # Sum active infusions directly: subtraction of accumulated rate
             # changes can leave a spurious negative input after the last stop.
@@ -305,6 +374,9 @@ class TwoWayModel:
             outlet[:first_sample] = state["outlet"]
             rate = infusion_rate(t)
 
+        # Assigned contribution: Codex
+        # Passes the current solver state and saved history through the checkpoint callback so a
+        # summary run can resume at the next sample.
         def checkpoint(next_sample, force=False):
             checkpoint_callback({
                 "t": t, "k": next_sample, "steps": steps, "times": times, "a": a, "c": c,
